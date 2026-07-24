@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cálculo de papel restante en rollo</title>
+<style>
+  :root {
+    --bg: #1c1e22;
+    --panel: #262932;
+    --panel-2: #2f333d;
+    --border: #3a3f4a;
+    --text: #e8e9ec;
+    --text-dim: #9aa0ab;
+    --accent: #e0a34e;
+    --accent-dim: #7a5e2f;
+    --good: #6fbf73;
+    --warn: #d9822b;
+    --bad: #d9534f;
+    --mono: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    display: flex;
+    justify-content: center;
+    padding: 24px 16px 60px;
+  }
+  .card {
+    width: 100%;
+    max-width: 480px;
+  }
+  h1 {
+    font-size: 1.25rem;
+    font-weight: 700;
+    margin: 0 0 4px;
+    letter-spacing: -0.01em;
+  }
+  .subtitle {
+    color: var(--text-dim);
+    font-size: 0.85rem;
+    margin: 0 0 24px;
+  }
+  .field {
+    margin-bottom: 16px;
+  }
+  label {
+    display: block;
+    font-size: 0.8rem;
+    color: var(--text-dim);
+    margin-bottom: 6px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+  .fixed-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-bottom: 10px;
+  }
+  .fixed-row .name {
+    font-size: 0.9rem;
+    color: var(--text-dim);
+  }
+  .fixed-row input {
+    width: 90px;
+    text-align: right;
+    background: transparent;
+    border: none;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 1rem;
+    font-weight: 600;
+    padding: 4px;
+  }
+  .fixed-row input:focus {
+    outline: 1px solid var(--accent);
+    border-radius: 4px;
+  }
+  .unit {
+    color: var(--text-dim);
+    font-size: 0.85rem;
+    margin-left: 4px;
+  }
+  input[type="number"].main {
+    width: 100%;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 1.4rem;
+    font-weight: 700;
+  }
+  input[type="number"].main:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+  .divider {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 24px 0;
+  }
+  .result {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+    text-align: center;
+  }
+  .result .pct {
+    font-family: var(--mono);
+    font-size: 3rem;
+    font-weight: 700;
+    line-height: 1;
+    margin-bottom: 6px;
+  }
+  .result .label {
+    color: var(--text-dim);
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .bar-bg {
+    width: 100%;
+    height: 10px;
+    background: var(--border);
+    border-radius: 6px;
+    margin-top: 16px;
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 6px;
+    transition: width 0.2s ease, background 0.2s ease;
+  }
+  .error {
+    color: var(--bad);
+    font-size: 0.85rem;
+    margin-top: 6px;
+    min-height: 1.2em;
+  }
+  .note {
+    color: var(--text-dim);
+    font-size: 0.75rem;
+    margin-top: 24px;
+    line-height: 1.5;
+  }
+  .settings-toggle {
+    background: none;
+    border: none;
+    color: var(--text-dim);
+    font-size: 0.75rem;
+    text-decoration: underline;
+    cursor: pointer;
+    padding: 0;
+    margin-bottom: 16px;
+  }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Papel restante en rollo</h1>
+  <p class="subtitle">Cálculo por área a partir del diámetro medido con calibre</p>
+
+  <button class="settings-toggle" id="toggleFixed">Ajustar diámetros fijos (rollo lleno / tubo)</button>
+
+  <div id="fixedSettings" style="display:none;">
+    <div class="fixed-row">
+      <span class="name">Diámetro rollo lleno (100%)</span>
+      <div>
+        <input type="number" id="dFull" value="800" step="0.1">
+        <span class="unit">mm</span>
+      </div>
+    </div>
+    <div class="fixed-row">
+      <span class="name">Diámetro tubo de cartón</span>
+      <div>
+        <input type="number" id="dCore" value="150" step="0.1">
+        <span class="unit">mm</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="field">
+    <label for="dActual">Diámetro exterior actual (medido)</label>
+    <input type="number" class="main" id="dActual" step="0.1" placeholder="0.0" inputmode="decimal">
+  </div>
+  <div class="error" id="errorMsg"></div>
+
+  <hr class="divider">
+
+  <div class="result">
+    <div class="pct" id="pctResult">—</div>
+    <div class="label">papel restante</div>
+    <div class="bar-bg"><div class="bar-fill" id="barFill" style="width:0%"></div></div>
+  </div>
+
+  <p class="note">
+    Cálculo por área de la corona circular:<br>
+    % = (D_actual² − D_tubo²) / (D_lleno² − D_tubo²) × 100<br>
+    Se usa el área, no la diferencia lineal de diámetros, porque el papel se reparte en una corona circular: a igual diferencia de diámetro, la cantidad real de papel varía según el radio.
+  </p>
+</div>
+
+<script>
+  const dFullInput = document.getElementById('dFull');
+  const dCoreInput = document.getElementById('dCore');
+  const dActualInput = document.getElementById('dActual');
+  const pctResult = document.getElementById('pctResult');
+  const barFill = document.getElementById('barFill');
+  const errorMsg = document.getElementById('errorMsg');
+  const toggleFixed = document.getElementById('toggleFixed');
+  const fixedSettings = document.getElementById('fixedSettings');
+
+  toggleFixed.addEventListener('click', () => {
+    fixedSettings.style.display = fixedSettings.style.display === 'none' ? 'block' : 'none';
+  });
+
+  function colorForPct(p) {
+    if (p <= 15) return getComputedStyle(document.documentElement).getPropertyValue('--bad').trim();
+    if (p <= 40) return getComputedStyle(document.documentElement).getPropertyValue('--warn').trim();
+    return getComputedStyle(document.documentElement).getPropertyValue('--good').trim();
+  }
+
+  function calculate() {
+    const dFull = parseFloat(dFullInput.value);
+    const dCore = parseFloat(dCoreInput.value);
+    const dActual = parseFloat(dActualInput.value);
+
+    errorMsg.textContent = '';
+
+    if (isNaN(dFull) || isNaN(dCore) || dFull <= dCore) {
+      errorMsg.textContent = 'El diámetro del rollo lleno debe ser mayor que el del tubo.';
+      pctResult.textContent = '—';
+      barFill.style.width = '0%';
+      return;
+    }
+
+    if (isNaN(dActual)) {
+      pctResult.textContent = '—';
+      barFill.style.width = '0%';
+      return;
+    }
+
+    if (dActual < dCore) {
+      errorMsg.textContent = 'El diámetro medido no puede ser menor que el del tubo.';
+      pctResult.textContent = '—';
+      barFill.style.width = '0%';
+      return;
+    }
+
+    if (dActual > dFull) {
+      errorMsg.textContent = 'El diámetro medido supera el diámetro de rollo lleno definido.';
+    }
+
+    const areaFull = dFull * dFull - dCore * dCore;
+    const areaActual = dActual * dActual - dCore * dCore;
+    let pct = (areaActual / areaFull) * 100;
+    pct = Math.max(0, Math.min(100, pct));
+
+    pctResult.textContent = pct.toFixed(1) + ' %';
+    pctResult.style.color = colorForPct(pct);
+    barFill.style.width = pct + '%';
+    barFill.style.background = colorForPct(pct);
+  }
+
+  [dFullInput, dCoreInput, dActualInput].forEach(el => el.addEventListener('input', calculate));
+  calculate();
+</script>
+</body>
+</html>
